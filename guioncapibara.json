@@ -1,0 +1,55 @@
+{
+  "id": "capibara",
+  "categoria": "animales",
+  "duracion_segundos": 63,
+  "titulo_cierre": "CAPIBARA: ¿CALMA O PERISCOPIO?",
+  "usar_personaje_humano": true,
+  "escenas": [
+    {
+      "inicio": 0,
+      "fin": 8,
+      "locucion": "En internet el capibara es el rey de la calma con otros animales... pero su cuerpo es básicamente un submarino peludo.",
+      "subtitulo": "¿El rey de la calma? Su cuerpo es un submarino peludo.",
+      "hud_etiqueta": "EL CAPIBARA",
+      "hud_dato": "Roedor vivo más grande",
+      "expresion": "asombro"
+    },
+    {
+      "inicio": 8,
+      "fin": 24,
+      "locucion": "Es el roedor más grande del planeta: puede pesar entre treinta y cinco y sesenta y seis kilos, y aun así corre y nada con sorprendente soltura.",
+      "subtitulo": "Pesa entre 35 y 66 kilos: el roedor más grande del mundo.",
+      "hud_etiqueta": "1. PESO Y TAMAÑO",
+      "hud_dato": "Rango: 35 – 66 kg",
+      "expresion": "duda"
+    },
+    {
+      "inicio": 24,
+      "fin": 41,
+      "locucion": "Tiene ojos, orejas y fosas nasales alineados en la parte alta de la cabeza, lo que le permite respirar y vigilar casi sumergido, como un periscopio.",
+      "subtitulo": "Ojos, orejas y nariz arriba para vigilar casi sumergido.",
+      "hud_etiqueta": "2. MODO PERISCOPIO",
+      "hud_dato": "Ventaja: Vigila bajo el agua",
+      "expresion": "alerta"
+    },
+    {
+      "inicio": 41,
+      "fin": 55,
+      "locucion": "Su calma no es descuido: vive en grupos donde varios vigilan el entorno y se zambullen rápido si detectan peligro.",
+      "subtitulo": "Su calma funciona en grupo: vigilan y se lanzan al agua.",
+      "hud_etiqueta": "3. VIDA EN GRUPO",
+      "hud_dato": "Defensa: Alerta y zambullida",
+      "expresion": "calma"
+    },
+    {
+      "inicio": 55,
+      "fin": 63,
+      "tipo": "cierre_tv",
+      "locucion": "¿Te lo imaginabas tan diseñado para el agua? Sígueme para más videos así y pasa por mi perfil. Esto es Modo Realidad.",
+      "subtitulo": "Sígueme para más videos así y pasa por mi perfil. Esto es Modo Realidad.",
+      "hud_etiqueta": "MODO REALIDAD",
+      "hud_dato": "CAPIBARA: ¿CALMA O PERISCOPIO?",
+      "expresion": "guino"
+    }
+  ]
+}
