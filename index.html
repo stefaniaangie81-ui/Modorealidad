@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modo Realidad - Vista previa</title>
+<style>
+  body { margin:0; background:#05090f; color:#fff; font-family:system-ui,sans-serif;
+         display:flex; flex-direction:column; align-items:center; gap:12px; padding:12px; }
+  canvas { height:80vh; aspect-ratio:9/16; background:#0F1E2E; border-radius:12px; }
+  .barra { display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:center; }
+  button { background:#F5B82E; color:#111827; border:0; border-radius:8px; padding:10px 22px;
+           font-weight:700; font-size:16px; cursor:pointer; }
+  #reloj { font-variant-numeric:tabular-nums; font-size:18px; min-width:110px; text-align:center; }
+  input[type=file] { color:#cbd5e1; }
+</style>
+</head>
+<body>
+<canvas id="lienzo" width="1080" height="1920"></canvas>
+
+<div class="barra">
+  <button id="btnPlay">▶ Play</button>
+  <span id="reloj">0.0 / 63 s</span>
+  <input type="file" id="archivoAudio" accept=".mp3,.wav,audio/*">
+</div>
+<audio id="audio" preload="auto"></audio>
+
+<script type="module">
+import { iniciarMotorModoRealidad } from "./motor-9-16.js";
+
+// Respaldo si el fetch falla (por ejemplo, sin servidor local)
+const GUION_RESPALDO = {"id":"pulpo-tres-corazones","categoria":"animales","duracion_segundos":63,"titulo_cierre":"PULPO: ¿GENIO O ALIEN DEL MAR?","usar_personaje_humano":true,"escenas":[
+{"inicio":0,"fin":8,"locucion":"","subtitulo":"Tres corazones y sangre azul: así funciona un pulpo.","hud_etiqueta":"MODO PULPO","hud_dato":"3 corazones / 9 cerebros","expresion":"asombro"},
+{"inicio":8,"fin":24,"locucion":"","subtitulo":"Dos bombean a branquias; el tercero se pausa al nadar.","hud_etiqueta":"1. SISTEMA DOBLE","hud_dato":"Cansancio rápido al propulsarse","expresion":"duda"},
+{"inicio":24,"fin":41,"locucion":"","subtitulo":"Cobre en vez de hierro: sangre azul para el fondo marino.","hud_etiqueta":"2. SANGRE AZUL","hud_dato":"Hemocianina en aguas frías","expresion":"alerta"},
+{"inicio":41,"fin":55,"locucion":"","subtitulo":"Sus brazos deciden casi solos gracias a neuronas locales.","hud_etiqueta":"3. MENTE REPARTIDA","hud_dato":"Control distribuido en 8 brazos","expresion":"tension"},
+{"inicio":55,"fin":63,"tipo":"cierre_tv","locucion":"","subtitulo":"Sígueme para más videos así y pasa por mi perfil. Esto es Modo Realidad.","hud_etiqueta":"MODO REALIDAD","hud_dato":"PULPO: ¿GENIO O ALIEN DEL MAR?","expresion":"guino"}]};
+
+let guion;
+try {
+  guion = await (await fetch("./guiones/guionpulpo.json")).json();
+} catch (e) {
+  console.warn("Usando JSON de respaldo:", e);
+  guion = GUION_RESPALDO;
+}
+const DUR = guion.duracion_segundos;
+
+const audio = document.getElementById("audio");
+const btn = document.getElementById("btnPlay");
+const reloj = document.getElementById("reloj");
+const inputAudio = document.getElementById("archivoAudio");
+
+// --- Reloj virtual: audio.currentTime si hay audio; si no, reloj interno ---
+const realNow = performance.now.bind(performance);
+const realRAF = window.requestAnimationFrame.bind(window);
+let hayAudio = false, jugando = false, baseMs = 0, ultimo = 0;
+
+function relojMs() {
+  if (hayAudio) return audio.currentTime * 1000;
+  return jugando ? baseMs + (realNow() - ultimo) : baseMs;
+}
+
+// El motor calcula t = (ahora - inicioMs)/1000: le damos nuestro reloj sin tocar su código
+window.requestAnimationFrame = (cb) => realRAF(() => cb(relojMs()));
+performance.now = () => 0;                 // inicioMs = 0 dentro del motor
+iniciarMotorModoRealidad(document.getElementById("lienzo"), guion);
+performance.now = realNow;
+
+// --- Controles ---
+function actualizarBoton() { btn.textContent = jugando ? "⏸ Pausa" : "▶ Play"; }
+
+btn.addEventListener("click", () => {
+  if (jugando) {
+    if (hayAudio) audio.pause();
+    else baseMs += realNow() - ultimo;
+    jugando = false;
+  } else {
+    if (hayAudio) audio.play();
+    else ultimo = realNow();
+    jugando = true;
+  }
+  actualizarBoton();
+});
+
+inputAudio.addEventListener("change", () => {
+  const f = inputAudio.files[0];
+  if (!f) return;
+  if (audio.src) URL.revokeObjectURL(audio.src);
+  audio.pause();
+  audio.src = URL.createObjectURL(f);      // local, no se sube a ningún sitio
+  audio.currentTime = 0;
+  hayAudio = true; jugando = false; baseMs = 0;
+  actualizarBoton();
+});
+
+audio.addEventListener("ended", () => {
+  jugando = false; audio.currentTime = 0; actualizarBoton();
+});
+
+(function tick() {
+  const t = (relojMs() / 1000) % DUR;
+  reloj.textContent = t.toFixed(1) + " / " + DUR + " s";
+  realRAF(tick);
+})();
+</script>
+</body>
+</html>
