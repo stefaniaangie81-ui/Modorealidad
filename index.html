@@ -11,7 +11,7 @@
   .barra { display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:center; }
   button { background:#F5B82E; color:#111827; border:0; border-radius:8px; padding:10px 22px;
            font-weight:700; font-size:16px; cursor:pointer; }
-  #reloj { font-variant-numeric:tabular-nums; font-size:18px; min-width:110px; text-align:center; }
+  #reloj { font-variant-numeric:tabular-nums; font-size:18px; min-width:120px; text-align:center; }
   input[type=file] { color:#cbd5e1; }
 </style>
 </head>
@@ -28,116 +28,51 @@
 <script type="module">
 import { iniciarMotorModoRealidad } from "./motor-9-16.js";
 
-const GUION_RESPALDO = {"id":"pulpo-tres-corazones","categoria":"animales","duracion_segundos":63,"titulo_cierre":"PULPO: ¿GENIO O ALIEN DEL MAR?","usar_personaje_humano":true,"escenas":[
-{"inicio":0,"fin":8,"locucion":"","subtitulo":"Tres corazones y sangre azul: así funciona un pulpo.","hud_etiqueta":"MODO PULPO","hud_dato":"3 corazones / 9 cerebros","expresion":"asombro"},
-{"inicio":8,"fin":24,"locucion":"","subtitulo":"Dos bombean a branquias; el tercero se pausa al nadar.","hud_etiqueta":"1. SISTEMA DOBLE","hud_dato":"Cansancio rápido al propulsarse","expresion":"duda"},
-{"inicio":24,"fin":41,"locucion":"","subtitulo":"Cobre en vez de hierro: sangre azul para el fondo marino.","hud_etiqueta":"2. SANGRE AZUL","hud_dato":"Hemocianina en aguas frías","expresion":"alerta"},
-{"inicio":41,"fin":55,"locucion":"","subtitulo":"Sus brazos deciden casi solos gracias a neuronas locales.","hud_etiqueta":"3. MENTE REPARTIDA","hud_dato":"Control distribuido en 8 brazos","expresion":"tension"},
-{"inicio":55,"fin":63,"tipo":"cierre_tv","locucion":"","subtitulo":"Sígueme para más videos así y pasa por mi perfil. Esto es Modo Realidad.","hud_etiqueta":"MODO REALIDAD","hud_dato":"PULPO: ¿GENIO O ALIEN DEL MAR?","expresion":"guino"}]};
-
-let guion;
-try {
-  guion = await (await fetch("./guiones/guionpulpo.json")).json();
-} catch (e) {
-  console.warn("Usando JSON de respaldo:", e);
-  guion = GUION_RESPALDO;
-}
-const DUR = guion.duracion_segundos;
-const LIM = DUR - 0.001;                 // evita que el módulo del motor salte a 0 en el último cuadro
-
+const lienzo = document.getElementById("lienzo");
 const audio = document.getElementById("audio");
 const btn = document.getElementById("btnPlay");
 const reloj = document.getElementById("reloj");
 const inputAudio = document.getElementById("archivoAudio");
 
-const realNow = performance.now.bind(performance);
-const realRAF = window.requestAnimationFrame.bind(window);
+let guion;
+try {
+  guion = await (await fetch("./guiones/guionpulpo.json")).json();
+} catch (e) {
+  reloj.textContent = "No cargó el JSON (usa un servidor local)";
+  throw e;
+}
+const DUR = guion.duracion_segundos;
 
-// ---------- Reloj híbrido ----------
-// Con audio sonando, audio.currentTime manda (es la referencia), pero se interpola con el
-// reloj del sistema entre actualizaciones (currentTime avanza a saltos y deja la animación "a tirones").
-// Si no hay audio, o el audio termina antes de los 63 s, el reloj interno sigue corriendo.
-let jugando = false, base = 0, anclaMs = 0;
-let audioListo = false, audioActivo = false, ultimoAc = 0;
+let jugando = false;
+const pintarBoton = () => { btn.textContent = jugando ? "⏸ Pausa" : "▶ Play"; };
 
-function segundos() {
-  if (!jugando) return base;
-  const ahora = realNow();
-  let est = base + (ahora - anclaMs) / 1000;
-  if (audioActivo) {
-    const ac = audio.currentTime;
-    if (ac !== ultimoAc) { ultimoAc = ac; base = ac; anclaMs = ahora; est = ac; }
-    est = Math.min(Math.max(est, ac), ac + 0.1);
+const motor = iniciarMotorModoRealidad(lienzo, guion, {
+  audioEl: audio,
+  onTick: (t) => {
+    const seg = typeof t === "number" ? t : audio.currentTime;
+    reloj.textContent = seg.toFixed(1) + " / " + DUR + " s";
   }
-  return Math.min(est, LIM);
-}
+});
 
-function actualizarBoton() { btn.textContent = jugando ? "⏸ Pausa" : "▶ Play"; }
-
-function fin() {
-  jugando = false; base = 0; audioActivo = false;
-  audio.pause();
-  if (audioListo) audio.currentTime = 0;
-  actualizarBoton();
-}
-
-// ---------- Motor: se mantiene su propio bucle; solo le damos la hora ----------
-// El motor calcula t = (ahora - inicioMs)/1000 y se re-agenda con requestAnimationFrame.
-// Su rAF recibe nuestro reloj; el bucle sigue corriendo todos los cuadros, esté en pausa o no.
-window.requestAnimationFrame = (cb) => realRAF(() => cb(segundos() * 1000));
-performance.now = () => 0;               // inicioMs = 0 dentro del motor
-iniciarMotorModoRealidad(document.getElementById("lienzo"), guion);
-performance.now = realNow;
-
-// ---------- Controles ----------
 btn.addEventListener("click", () => {
-  if (jugando) {
-    base = segundos();
-    jugando = false;
-    audio.pause();
-  } else {
-    if (base >= LIM) base = 0;
-    if (audioListo && base < audio.duration - 0.05) {
-      audio.currentTime = base;
-      ultimoAc = base;
-      audioActivo = true;
-      audio.play().catch((e) => console.warn("No se pudo reproducir el audio:", e));
-    } else {
-      audioActivo = false;
-    }
-    anclaMs = realNow();
-    jugando = true;
-  }
-  actualizarBoton();
+  if (jugando) { motor.pause(); jugando = false; }
+  else         { motor.play();  jugando = true;  }
+  pintarBoton();
 });
 
 inputAudio.addEventListener("change", () => {
   const f = inputAudio.files[0];
   if (!f) return;
+  motor.pause();
   if (audio.src) URL.revokeObjectURL(audio.src);
-  audio.pause();
-  audio.src = URL.createObjectURL(f);    // local, no se sube a ningún sitio
-  audio.currentTime = 0;
-  audioListo = true; audioActivo = false;
-  jugando = false; base = 0;
-  actualizarBoton();
+  audio.src = URL.createObjectURL(f);   // local, no se sube a ningún sitio
+  motor.seek(0);
+  jugando = false;
+  pintarBoton();
 });
 
-// Si el audio dura menos que el video, el reloj interno sigue hasta los 63 s
-audio.addEventListener("ended", () => {
-  if (!jugando) return;
-  audioActivo = false;
-  base = Math.min(audio.duration, LIM);
-  anclaMs = realNow();
-});
-
-// ---------- Marcador (solo lectura; no toca el bucle del motor) ----------
-(function tick() {
-  const t = segundos();
-  if (jugando && t >= LIM) fin();
-  reloj.textContent = (jugando ? t : base).toFixed(1) + " / " + DUR + " s";
-  realRAF(tick);
-})();
+audio.addEventListener("ended", () => { jugando = false; pintarBoton(); });
+window.addEventListener("pagehide", () => motor.destroy());
 </script>
 </body>
 </html>
